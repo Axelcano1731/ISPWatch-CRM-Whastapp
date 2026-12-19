@@ -461,7 +461,7 @@ cifrada y nunca vuelve al navegador).
 | Abono simbólico para que lo reconecten | `deuda`: el valor tiene que cubrir la factura más vieja |
 | Dos workers registrando el mismo pago a la vez | Lock por empresa alrededor de duplicados + decisión; idempotencia en ispwatch |
 | Reintento que crea un segundo pago | `Idempotency-Key` estable por reporte |
-| Credencial de ispwatch filtrada | Es de UNA empresa, solo `write:payments`, allowlist de IP, revocable desde ispwatch; cifrada en Converza y oculta al navegador |
+| Credencial de ispwatch filtrada | Es de UNA empresa, solo `write:payments` (+ `read:billing` si los avisos usan `{{link_pago}}`), allowlist de IP, revocable desde ispwatch; cifrada en Converza y oculta al navegador |
 | Un asesor registrando plata | «Pagos reportados» y el registro manual son solo admin |
 | Gasto descontrolado | Interruptor general, opt-in por empresa, tope mensual opcional, bitácora con costo; el gasto es de la empresa (su llave) |
 | Llave de IA filtrada | Es de UNA empresa, cifrada en la base, nunca se serializa ni vuelve al navegador, y se revoca desde su cuenta del proveedor |

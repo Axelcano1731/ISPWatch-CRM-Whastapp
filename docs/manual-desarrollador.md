@@ -166,7 +166,7 @@ Ver [config/campaigns.php](../config/campaigns.php).
 | `AI_QUEUE` | Cola de las lecturas (`ai`). Exige el programa `converza-ai` de Supervisor |
 | `AI_DEFAULT_MONTHLY_BUDGET_USD` | Tope mensual por empresa si ella no se puso uno. `0` (por defecto) = sin tope: el gasto es de su llave |
 | `AI_RECEIPT_*` | Confianza mínima, antigüedad máxima, plazo de la tarea, tope y frecuencia del registro automático |
-| `ISPWATCH_API_URL`, `ISPWATCH_API_TIMEOUT` | API de ispwatch para registrar pagos. La credencial es por empresa (`tenants.ispwatch_api_token`, Admin → Tenants) |
+| `ISPWATCH_API_URL`, `ISPWATCH_API_TIMEOUT` | API de ispwatch: registrar pagos y traer el `{{link_pago}}` de los avisos. La credencial es por empresa (`tenants.ispwatch_api_token`, Admin → Tenants) |
 
 ---
 

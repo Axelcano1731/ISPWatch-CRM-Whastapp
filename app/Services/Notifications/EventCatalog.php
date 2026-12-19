@@ -98,7 +98,7 @@ class EventCatalog
                     'numero_factura'    => ['label' => 'Número de factura',     'description' => 'Consecutivo de la factura.',              'sample' => 'FAC-1234'],
                     'fecha_vencimiento' => ['label' => 'Fecha de vencimiento',  'description' => 'Fecha límite de pago (formato d/m/Y).',   'sample' => '15/06/2026'],
                     'empresa'           => ['label' => 'Tu empresa',            'description' => 'Nombre comercial de tu workspace.',       'sample' => 'Mi ISP'],
-                ] + self::debtVariables(),
+                ] + self::debtVariables() + self::paymentLinkVariable(),
             ],
 
             'payment_reminder' => [
@@ -113,7 +113,7 @@ class EventCatalog
                     'numero_factura'    => ['label' => 'Número de factura',     'description' => 'Consecutivo de la factura.',              'sample' => 'FAC-1234'],
                     'fecha_vencimiento' => ['label' => 'Fecha de vencimiento',  'description' => 'Fecha límite de pago (formato d/m/Y).',   'sample' => '15/06/2026'],
                     'empresa'           => ['label' => 'Tu empresa',            'description' => 'Nombre comercial de tu workspace.',       'sample' => 'Mi ISP'],
-                ] + self::debtVariables(),
+                ] + self::debtVariables() + self::paymentLinkVariable(),
             ],
 
             'service_suspension' => [
@@ -129,7 +129,7 @@ class EventCatalog
                     'fecha_vencimiento' => ['label' => 'Fecha de vencimiento',  'description' => 'Fecha límite de pago (formato d/m/Y).',   'sample' => '15/06/2026'],
                     'fecha_corte'       => ['label' => 'Fecha de corte',        'description' => 'Fecha en que se suspende el servicio (hoy).', 'sample' => '30/06/2026'],
                     'empresa'           => ['label' => 'Tu empresa',            'description' => 'Nombre comercial de tu workspace.',       'sample' => 'Mi ISP'],
-                ] + self::debtVariables(),
+                ] + self::debtVariables() + self::paymentLinkVariable(),
             ],
 
             'service_activated' => [
@@ -217,6 +217,36 @@ class EventCatalog
             'detalle_pendientes'  => ['label' => 'Detalle de pendientes', 'description' => 'Lista de las facturas sin pagar con su valor y vencimiento.', 'sample' => '00000608 $50.000 (vence 08/07/2026), 00001467 $50.000 (vence 10/08/2026)'],
             'saldo_favor'         => ['label' => 'Saldo a favor',        'description' => 'Saldo a favor que le queda al cliente después de aplicarlo a sus facturas.', 'sample' => '$0'],
         ];
+    }
+
+    /**
+     * `{{link_pago}}` de los tres avisos de facturación (KAN-155): el link de
+     * pago en línea (Wompi) del cliente en ispwatch. Va aparte de la deuda
+     * porque no sale de la base: el comando lo pide a la API de socios de
+     * ispwatch y lo deja en la fila como `payment_url` (ver
+     * {@see \App\Services\Ispwatch\IspwatchPaymentLinks}).
+     *
+     * El link no lleva monto: cobra lo que el cliente deba AL ABRIRLO, así que
+     * no se desactualiza si paga una parte antes. Si el ISP no tiene el pago en
+     * línea activo no hay link, y la plantilla que lo use no se envía (Meta
+     * rechaza un parámetro vacío, y un aviso sin el link que promete confunde).
+     *
+     * @return array<string, array{label: string, description: string, sample: string}>
+     */
+    private static function paymentLinkVariable(): array
+    {
+        return [
+            'link_pago' => ['label' => 'Link de pago', 'description' => 'Link para pagar en línea (Wompi) el saldo que el cliente deba al abrirlo. Solo si tu ispwatch tiene el pago en línea activo: si no, el aviso que lo use no se envía.', 'sample' => 'https://ispwatch-crm.app/pagar/Xk29fQ'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array<string, string>
+     */
+    private static function paymentLinkValue(array $row): array
+    {
+        return ['link_pago' => (string) ($row['payment_url'] ?? '')];
     }
 
     /** Claves de evento válidas (para validación y loops). @return array<int, string> */
@@ -339,7 +369,7 @@ class EventCatalog
                 'numero_factura'    => (string) ($row['invoice_number'] ?? ''),
                 'fecha_vencimiento' => $date($row['due_date'] ?? null),
                 'empresa'           => (string) $tenant->name,
-            ] + self::debtValues($row, $money, $date),
+            ] + self::debtValues($row, $money, $date) + self::paymentLinkValue($row),
             'payment_reminder' => [
                 'nombre_cliente'    => (string) $row['customer_name'],
                 'saldo'             => $money($row['balance_due'] ?? $row['total']),
@@ -347,7 +377,7 @@ class EventCatalog
                 'numero_factura'    => (string) ($row['invoice_number'] ?? ''),
                 'fecha_vencimiento' => $date($row['due_date'] ?? null),
                 'empresa'           => (string) $tenant->name,
-            ] + self::debtValues($row, $money, $date),
+            ] + self::debtValues($row, $money, $date) + self::paymentLinkValue($row),
             'service_suspension' => [
                 'nombre_cliente'    => (string) $row['customer_name'],
                 'saldo'             => $money($row['balance_due'] ?? $row['total']),
@@ -357,7 +387,7 @@ class EventCatalog
                 // Se envía el día de corte, así que "hoy" es la fecha de corte.
                 'fecha_corte'       => Carbon::now()->format('d/m/Y'),
                 'empresa'           => (string) $tenant->name,
-            ] + self::debtValues($row, $money, $date),
+            ] + self::debtValues($row, $money, $date) + self::paymentLinkValue($row),
             'service_activated' => [
                 'nombre_cliente' => (string) $row['customer_name'],
                 'primer_nombre'  => $first($row['customer_name'] ?? ''),

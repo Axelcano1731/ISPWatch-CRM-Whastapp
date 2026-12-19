@@ -273,6 +273,40 @@ cliente con mora arrastrada no tenía cómo verla.
 saltos de línea en un parámetro) y lista **máximo 6 facturas**, resumiendo el
 resto como "y N más" para no exceder el largo aceptado.
 
+### Link de pago (los tres avisos de facturación)
+
+`{{link_pago}}` es el link de pago en línea (Wompi) del cliente: abre la página
+`/pagar/{token}` de ispwatch, que cobra el saldo **del momento** y aplica el pago
+sola en ispwatch, con reconexión si estaba cortado (KAN-155). El dinero va
+directo a la cuenta Wompi del ISP; ni ispwatch ni Converza lo tocan.
+
+**De dónde sale.** No de la base: el token lo crea ispwatch la primera vez que
+alguien lo pide, y la conexión de Converza es de solo lectura (solo veríamos los
+que ya existen). `IspwatchPaymentLinks` lo pide a la **API de socios** de ispwatch
+(`GET /api/v1/partner/invoices?from=…&to=…`, campo `payment_url`), una vez por
+empresa y ciclo, y **solo si la plantilla de turno usa `{{link_pago}}`**. La
+respuesta se guarda 10 minutos (el lote se drena paceado durante varios minutos);
+un error no se guarda.
+
+**Credencial.** La misma de la empresa (`tenants.ispwatch_api_token`, Admin →
+Tenants). Para esto necesita el permiso **`read:billing`** —que en ispwatch solo
+lo concede el operador, no el autoservicio del ISP— y la **IP del droplet** en la
+lista de IPs de la llave.
+
+**Sin link, no sale.** Meta rechaza un parámetro vacío, y un «paga aquí» sin el
+link confunde. Por eso, si la plantilla lleva `{{link_pago}}`:
+
+| Situación | Resultado en la bitácora |
+|---|---|
+| ispwatch devolvió el link del cliente | `sent`, con el link |
+| ispwatch no tiene Wompi activo, o el cliente no debe nada → `payment_url` nulo | `skipped` «ispwatch no devolvió link de pago…» |
+| Sin credencial, credencial revocada (401) o sin `read:billing`/IP (403) | `skipped` con ese motivo, para **todos** los clientes |
+| ispwatch caído, 429 o 5xx | `failed`: el catch-up lo reintenta |
+
+Conviene usar `{{link_pago}}` solo cuando el ISP ya tenga el pago en línea activo
+en ispwatch (Configuración → Sistema → Pago en línea). El link no lleva monto, así
+que no se desactualiza si el cliente abona una parte antes de abrirlo.
+
 ### Factura pagada (pago registrado)
 
 `numero_factura` en el aviso de **pago registrado** dice qué factura pagó el
@@ -337,6 +371,7 @@ php artisan whatsapp:billing-notify --dry-run --tenant=1 --customer=1234
 | 8 | Sin saldo | El saldo a favor cubrió la factura: `balance_due = 0` → se omite a propósito |
 | 9 | Scheduler vivo | ¿Corre el cron de `schedule:run` en el droplet? |
 | 10 | Cola viva | `sudo supervisorctl status converza-worker:*` |
+| 11 | Link de pago | Si la plantilla usa `{{link_pago}}`: ¿la credencial tiene `read:billing` y la IP del droplet? ¿Wompi está activo en ispwatch? El motivo exacto está en la bitácora (§ 7) |
 
 ### Errores frecuentes
 
@@ -348,6 +383,7 @@ php artisan whatsapp:billing-notify --dry-run --tenant=1 --customer=1234
 | Se enviaron 500 bienvenidas de golpe | Faltó la detección de carga masiva, o el umbral está muy alto |
 | Nadie recibe nada tras activar un evento | Correcto: el arranque en frío no dispara el histórico |
 | La plantilla "General" no aparece en Settings | `event_key` tiene dos formas (`NULL` y `'general'`); el filtro debe aceptar ambas |
+| Todo el recordatorio queda `skipped` «…link de pago…» | La plantilla lleva `{{link_pago}}` y la credencial no puede leer facturas, o el ISP no tiene Wompi activo |
 
 ---
 

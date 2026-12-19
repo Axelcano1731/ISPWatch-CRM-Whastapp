@@ -766,7 +766,7 @@ const placeholderExample = 'Hola {{nombre_cliente}}, tu factura {{numero_factura
                                     <input disabled type="url" placeholder="https://tu-portal.com/pagar"
                                            class="sm:col-span-2 w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 cursor-not-allowed">
                                 </div>
-                                <p class="text-[11px] text-gray-400 mt-1">El botón con link de pago se habilitará cuando esté listo el portal de pago.</p>
+                                <p class="text-[11px] text-gray-400 mt-1">Para mandar el link de pago en línea usa la variable <code v-pre>{{link_pago}}</code> en el texto (avisos de facturación). El botón llegará después.</p>
                             </div>
 
                             <div>

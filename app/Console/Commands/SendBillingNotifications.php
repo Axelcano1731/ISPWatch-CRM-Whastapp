@@ -9,6 +9,7 @@ use App\Models\Message;
 use App\Models\Template;
 use App\Models\Tenant;
 use App\Models\TenantNotificationRoute;
+use App\Services\Ispwatch\IspwatchPaymentLinks;
 use App\Services\Ispwatch\IspwatchRepository;
 use App\Services\Notifications\EventCatalog;
 use App\Services\Templates\TemplateRenderer;
@@ -102,7 +103,7 @@ class SendBillingNotifications extends Command
         ];
     }
 
-    public function handle(IspwatchRepository $ispwatch, WhatsAppService $whatsapp): int
+    public function handle(IspwatchRepository $ispwatch, WhatsAppService $whatsapp, IspwatchPaymentLinks $paymentLinks): int
     {
         $dryRun   = (bool) $this->option('dry-run');
         $customer = $this->option('customer') !== null ? (int) $this->option('customer') : null;
@@ -213,6 +214,10 @@ class SendBillingNotifications extends Command
 
             $stats = ['sent' => 0, 'skipped' => 0, 'failed' => 0, 'already' => 0, 'no_due' => 0];
 
+            // Links de pago (`{{link_pago}}`): se piden a ispwatch UNA vez por
+            // empresa y corrida, y solo si alguna plantilla de turno los usa.
+            $links = null;
+
             // Precarga de idempotencia: todos los avisos ya ENVIADOS este ciclo,
             // en memoria, para no hacer un SELECT por cliente (cientos de viajes).
             $sentKeys = BillingNotificationLog::query()
@@ -298,12 +303,23 @@ class SendBillingNotifications extends Command
                         continue;
                     }
 
+                    $kindLinks = null;
+                    if (in_array('link_pago', Template::namedVariablesIn($tpl->body), true)) {
+                        if ($links === null) {
+                            $links = $paymentLinks->forCycle($tenant, $cycleStart, $cycleEnd);
+                            if ($links['error'] !== null) {
+                                $this->warn("    · Links de pago: {$links['error']}");
+                            }
+                        }
+                        $kindLinks = $links;
+                    }
+
                     foreach ($rows as $row) {
                         $atSendLimit = $limit !== null && $stats['sent'] >= $limit;
 
                         $result = $this->processRow(
                             $whatsapp, $tenant, $billing, $row, $kind, $tpl, $tplName,
-                            $cycleKey, $dryRun, $atSendLimit, $sentKeys,
+                            $cycleKey, $dryRun, $atSendLimit, $sentKeys, $kindLinks,
                         );
 
                         $stats[$result]++;
@@ -355,6 +371,7 @@ class SendBillingNotifications extends Command
         bool $dryRun,
         bool $atSendLimit,
         array $sentKeys,
+        ?array $links = null,
     ): string {
         // Idempotencia: si ya salió este ciclo, no se reenvía (lookup en memoria).
         if (isset($sentKeys[$kind . ':' . $row['customer_user_id']])) {
@@ -389,6 +406,31 @@ class SendBillingNotifications extends Command
                 $this->logRow($tenant, $billing, $row, $kind, $tplName, 'skipped', $skipReason, $phone, $cycleKey, null);
             }
             return 'skipped';
+        }
+
+        // La plantilla lleva {{link_pago}} ($links no es null): sin link no se
+        // envía. Meta rechaza el parámetro vacío y, aunque lo aceptara, un aviso
+        // que dice «paga aquí» sin el link confunde. Una caída de ispwatch es
+        // `failed` (el catch-up reintenta); el resto es configuración y queda
+        // como `skipped` con el motivo en la bitácora.
+        if ($links !== null) {
+            $url = $links['urls'][$row['customer_user_id']] ?? null;
+
+            if ($url === null) {
+                $status = $links['transient'] ? 'failed' : 'skipped';
+                $reason = $links['error']
+                    ?? 'ispwatch no devolvió link de pago para este cliente (¿está activo el pago en línea con Wompi en ispwatch?)';
+
+                if ($dryRun) {
+                    $this->line("    · [DRY] {$kind} → {$row['customer_name']} factura {$row['invoice_number']} — sin link de pago, no se enviaría");
+                } else {
+                    $this->logRow($tenant, $billing, $row, $kind, $tplName, $status, $reason, $phone, $cycleKey, null);
+                }
+
+                return $status;
+            }
+
+            $row['payment_url'] = $url;
         }
 
         // Límite de envíos del tenant alcanzado: lo dejamos pendiente sin

@@ -444,7 +444,7 @@ function formatDate(iso) {
                             <p class="text-xs font-semibold text-gray-700">Pagos por WhatsApp (IA)</p>
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 mb-1">
-                                    Credencial de ispwatch para registrar pagos
+                                    Credencial de la API de ispwatch
                                     <span class="ml-1 text-[10px] font-semibold" :class="editing?.has_payments_token ? 'text-emerald-600' : 'text-gray-400'">
                                         {{ editing?.has_payments_token ? '● guardada' : '○ sin credencial' }}
                                     </span>
@@ -456,9 +456,9 @@ function formatDate(iso) {
                                        :class="editForm.errors.ispwatch_api_token ? 'border-red-400' : 'border-gray-200'">
                                 <label v-if="editing?.has_payments_token" class="flex items-center gap-2 mt-1.5 text-[11px] text-gray-600">
                                     <input v-model="editForm.ispwatch_api_token_clear" type="checkbox" class="rounded border-gray-300 text-red-500 focus:ring-red-400">
-                                    Quitar la credencial (el bot deja de registrar pagos)
+                                    Quitar la credencial (el bot deja de registrar pagos y los avisos con link de pago dejan de salir)
                                 </label>
-                                <p class="text-[10px] text-gray-400 mt-1">Sirve solo para el tenant de ispwatch al que se emitió. Se guarda cifrada.</p>
+                                <p class="text-[10px] text-gray-400 mt-1">Sirve solo para el tenant de ispwatch al que se emitió. Se guarda cifrada. Registra los pagos del bot y trae el <code v-pre>{{link_pago}}</code> de los avisos (este necesita el permiso <code>read:billing</code> y la IP del servidor en la lista de la llave).</p>
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 mb-1">

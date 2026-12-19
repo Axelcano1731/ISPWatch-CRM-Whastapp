@@ -84,7 +84,7 @@ Un workspace = un ISP cliente del SaaS.
 | `ai_base_url` | string(255), nullable | Solo con `ai_provider = custom`: la URL de su API compatible con OpenAI. https y pública (`PublicUrl`, anti-SSRF) |
 | `ai_monthly_budget_usd` | decimal(8,2), nullable | Tope de gasto de IA por mes, opcional. `null` = `config('ai.default_monthly_budget_usd')` (0 = sin tope). Lo fija la empresa o el superadmin |
 | `receipts_auto_max_amount` | decimal(14,2), nullable | Tope por comprobante para registrar sin revisión. `null` = config |
-| `ispwatch_api_token` | text, nullable | **Cifrado**. Credencial que emite ispwatch para que Converza registre pagos de ESTA empresa. Nunca viaja al navegador |
+| `ispwatch_api_token` | text, nullable | **Cifrado**. Credencial que emite ispwatch para que Converza registre pagos de ESTA empresa y lea sus links de pago (`read:billing`, para `{{link_pago}}`). Nunca viaja al navegador |
 
 > `hasWhatsAppConfigured()` usa `getRawOriginal('wa_access_token')` a propósito:
 > si el valor en base no es un payload cifrado válido (texto plano legado o
